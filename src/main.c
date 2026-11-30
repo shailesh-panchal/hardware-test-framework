@@ -28,8 +28,8 @@ static const char *result_state_name(test_execution_state_e state) {
 }
 
 static void print_test(const test_def_t *test) {
-    printf("  %-32s %s\n", test->name, test->description);
-    printf("    Function: %s\n", test->function);
+    printf("%-32s %s\n", test->name, test->description);
+    printf("Function: %s\n", test->function);
 }
 
 static int wait_for_test_result(test_engine_t *test_engine, const char *name,

@@ -46,6 +46,7 @@ test_scheduler_t* test_scheduler_init(test_engine_t *test_engine, resource_manag
 
     scheduler->max_instances = max_instances;
     scheduler->running_instances = 0;
+    scheduler->pending_count = 0;
     scheduler->state = TEST_SCHEDULER_IDLE;
 
     return scheduler;
@@ -97,12 +98,10 @@ test_schedule_result_e test_scheduler_submit(test_scheduler_t *scheduler, test_i
         return TEST_SCHEDULE_FAILED;
     }
 
-    if(scheduler->running_instances >= scheduler->max_instances) {
-        
-        if(test_scheduler_check_resource(scheduler, instance) == 0) {
-            scheduler->running_instances++;
-            return TEST_SCHEDULE_ACCEPTED;
-        }
+    if(scheduler->running_instances < scheduler->max_instances &&
+       test_scheduler_check_resource(scheduler, instance) == 0) {
+        scheduler->running_instances++;
+        return TEST_SCHEDULE_ACCEPTED;
     }
 
     if(scheduler->pending_count >= MAX_TEST_INSTANCES) {

@@ -53,11 +53,65 @@ struct runtime_manager_t
 };
 
 static void runtime_manager_load_all_plugins(runtime_manager_t *runtime) {
-    if(runtime == NULL || runtime->plugin_manager == NULL) {
+    uint32_t binding_count = 0;
+
+    if(runtime == NULL || runtime->plugin_manager == NULL ||
+       runtime->config_manager == NULL) {
         return;
     }
 
-    //TODO shailesh
+    if(config_manager_get_platform_device_count(runtime->config_manager,
+                                                &binding_count) != 0) {
+        return;
+    }
+
+    platform_info_t platform = {0};
+    if(config_manager_get_platform_info(runtime->config_manager, &platform) != 0) {
+        return;
+    }
+
+    for(uint32_t binding_index = 0;
+        binding_index < binding_count;
+        binding_index++) {
+        device_binding_t binding = {0};
+
+        if(config_manager_get_platform_device_by_index(runtime->config_manager,
+                                                       binding_index,
+                                                       &binding) != 0 ||
+           !binding.is_enabled) {
+            continue;
+        }
+
+        if(plugin_manager_get(runtime->plugin_manager, binding.plugin) != NULL) {
+            continue;
+        }
+
+        plugin_t *plugin = calloc(1, sizeof(plugin_t));
+        if(plugin == NULL) {
+            continue;
+        }
+
+        safe_string_copy(plugin->name,
+                         binding.plugin,
+                         sizeof(plugin->name));
+
+        char plugin_directory[PLATFORM_PLUGIN_DIRECTORY_LENGTH];
+        safe_sprintf(plugin_directory,
+                     sizeof(plugin_directory),
+                     "./src/plugins/%s",
+                     binding.plugin);
+
+        int32_t loaded = plugin_manager_load(runtime->plugin_manager,
+                                              plugin,
+                                              plugin_directory);
+
+        if(loaded == 0 && plugin_manager_register(runtime->plugin_manager,
+                                                  plugin) == 0) {
+            continue;
+        }
+
+        free(plugin);
+    }
 }
 
 runtime_manager_t* runtime_manager_init(const char *config_path){

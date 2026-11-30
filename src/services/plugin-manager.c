@@ -113,19 +113,45 @@ int32_t plugin_manager_load(plugin_manager_t *manager, plugin_t *plugin, const c
 
     dlerror();
 
-    *(void **)(&plugin->plugin_init) = dlsym(plugin->private_data, "plugin_init");
-    char *err = dlerror();
-    if(err){
-        LOG_ERROR("failed to get plugin_init symbol: %s\n", err);
+    char base_name[PLUGIN_NAME_LENGTH] = {0};
+    char init_symbol[PLUGIN_NAME_LENGTH + 32] = {0};
+    char deinit_symbol[PLUGIN_NAME_LENGTH + 32] = {0};
+    safe_string_copy(base_name, plugin->name, sizeof(base_name));
 
+    size_t name_length = strlen(base_name);
+    const char *suffixes[] = {"_linux", "_v4l2", NULL};
+    for(uint32_t i = 0; suffixes[i] != NULL; i++) {
+        size_t suffix_length = strlen(suffixes[i]);
+        if(name_length >= suffix_length &&
+           strcmp(base_name + name_length - suffix_length, suffixes[i]) == 0) {
+            base_name[name_length - suffix_length] = '\0';
+            break;
+        }
+    }
+
+    safe_sprintf(init_symbol, sizeof(init_symbol), "%s_plugin_init", base_name);
+    safe_sprintf(deinit_symbol, sizeof(deinit_symbol), "%s_plugin_deinit", base_name);
+
+    *(void **)(&plugin->plugin_init) = dlsym(plugin->private_data, init_symbol);
+    char *err = dlerror();
+    if(err != NULL || plugin->plugin_init == NULL) {
+        *(void **)(&plugin->plugin_init) = dlsym(plugin->private_data, "plugin_init");
+        err = dlerror();
+    }
+    if(err != NULL || plugin->plugin_init == NULL) {
+        LOG_ERROR("failed to get plugin_init symbol '%s'\n", init_symbol);
         dlclose(plugin->private_data);
         return -1;
     }
-    *(void **)(&plugin->plugin_deinit) = dlsym(plugin->private_data, "plugin_deinit");
-    err = dlerror();
-    if(err){
-        LOG_ERROR("failed to get plugin_deinit symbol: %s\n", err);
 
+    *(void **)(&plugin->plugin_deinit) = dlsym(plugin->private_data, deinit_symbol);
+    err = dlerror();
+    if(err != NULL || plugin->plugin_deinit == NULL) {
+        *(void **)(&plugin->plugin_deinit) = dlsym(plugin->private_data, "plugin_deinit");
+        err = dlerror();
+    }
+    if(err != NULL || plugin->plugin_deinit == NULL) {
+        LOG_ERROR("failed to get plugin_deinit symbol '%s'\n", deinit_symbol);
         dlclose(plugin->private_data);
         return -1;
     }

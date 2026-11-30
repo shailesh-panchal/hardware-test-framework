@@ -7,6 +7,7 @@
 #include <stddef.h>
 #include <stdlib.h>
 #include <pthread.h>
+#include <unistd.h>
 #include "errno.h"
 
 
@@ -211,6 +212,7 @@ static test_instance_t *test_engine_queue_pop(test_engine_t *test_engine)
 
     pthread_mutex_lock(&test_engine->queue_lock);
 
+    printf("Worker thread waiting for test instance...\n");
     while (circular_fifo_is_empty(&test_engine->execution_queue) &&
            test_engine->running)
     {
@@ -255,7 +257,6 @@ static void* test_engine_worker( void *arg) {
         if(instance == NULL){
             return NULL;
         }
-
         memset(&function,0, sizeof(function));
 
         //get the function information for the test
@@ -273,6 +274,10 @@ static void* test_engine_worker( void *arg) {
         resource_manager_release(test_engine->resource_manager,(const char *)function,instance);
 
         if(test_engine->scheduler != NULL) {
+            if(test_engine->scheduler->running_instances > 0) {
+                test_engine->scheduler->running_instances--;
+            }
+
             test_schedule_result_e schedule_result = test_scheduler_get_next_instance(test_engine->scheduler,&instance);
             if(schedule_result == TEST_SCHEDULE_FAILED) {
                 continue;
@@ -399,6 +404,8 @@ test_engine_t* test_engine_init(test_manager_t *test_manager,function_manager_t 
         }
     } 
     test_engine->running = true;
+    printf("Test engine initialized successfully.\n");
+    sleep(5);
     return test_engine;
 }
 
@@ -460,6 +467,7 @@ int32_t test_engine_register(test_engine_t *test_engine, const char *name, void 
     entry->private_data = context;
     test_engine->test_count++;
 
+    printf("Registered test '%s' with test engine.\n", name);
     return 0;
 }
 
@@ -467,7 +475,7 @@ int32_t test_engine_execute(test_engine_t *test_engine,const char *name) {
 
     test_entry_t *entry = NULL;
 
-    test_instance_t instance;
+    test_instance_t *instance = NULL;
 
     if(test_engine == NULL || name == NULL) {
         return -1;
@@ -482,28 +490,34 @@ int32_t test_engine_execute(test_engine_t *test_engine,const char *name) {
         return -1;
     }
 
-    memcpy(&instance, &test_engine->instances[test_engine->instance_count], sizeof(test_instance_t));
-    instance.entry = entry;
+    instance = &test_engine->instances[test_engine->instance_count];
+    memset(instance, 0, sizeof(*instance));
+    instance->entry = entry;
 
-    safe_string_copy(instance.context.test_name, name,sizeof(instance.context.test_name));
+    safe_string_copy(instance->context.test_name, name, sizeof(instance->context.test_name));
 
-    instance.context.timeout_ms = entry->timeout_ms;
-    safe_string_copy(instance.result.name, name,sizeof(instance.result.name));
+    instance->context.timeout_ms = entry->timeout_ms;
+    safe_string_copy(instance->result.name, name, sizeof(instance->result.name));
 
-    instance.result.state = TEST_STATE_QUEUED;
-    instance.running = false;
+    instance->result.state = TEST_STATE_QUEUED;
+    instance->running = false;
 
-    test_schedule_result_e schedule_result = test_scheduler_submit(test_engine->scheduler, &instance);
+    test_schedule_result_e schedule_result = test_scheduler_submit(test_engine->scheduler, instance);
 
     if(schedule_result == TEST_SCHEDULE_FAILED) {
         return -1;
     }
-    else if(schedule_result == TEST_SCHEDULE_ACCEPTED) {
-       if(test_engine_queue_push(test_engine, &instance) != 0) {
+
+    pthread_mutex_init(&instance->result_lock, NULL);
+    test_engine->instance_count++;
+
+    if(schedule_result == TEST_SCHEDULE_ACCEPTED) {
+       if(test_engine_queue_push(test_engine, instance) != 0) {
+            test_engine->instance_count--;
             return -1;
         }
-        test_engine->instance_count++;
     }
+    printf("Test '%s' submitted for execution.\n", name);
     return 0;
 }
 
