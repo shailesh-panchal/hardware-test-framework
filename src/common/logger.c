@@ -1,6 +1,7 @@
 #include <stdio.h>
 #include <stdarg.h>
 #include <time.h>
+#include <errno.h>
 #include <pthread.h>
 #include "logger.h"
 #include "circular-fifo.h"
@@ -116,39 +117,43 @@ static int dequeue(LoggerMessage_t *msg) {
 
 static void* logger_worker(void* arg) {
     (void)arg;
-    while (loggerContext.running || !circular_fifo_is_empty(&loggerContext.fifo) ) {
-        LoggerMessage_t msg;
-        if(dequeue(&msg) == 0) {
-            printf("%s\n", msg.message);
-            fflush(stdout);
-        }
-    }
 
-    return NULL;
+    for(;;) {
+        LoggerMessage_t msg;
+
+        if(dequeue(&msg) != 0) {
+            return NULL;
+        }
+
+        printf("%s\n", msg.message);
+        fflush(stdout);
+    }
 }
 
 int32_t logger_init(void) {
-    
     pthread_mutex_init(&loggerContext.queueLock, NULL);
-
     pthread_cond_init(&loggerContext.queueCond, NULL);
 
+    loggerContext.logLevel = LOG_LEVEL_ERROR;
     loggerContext.running = true;
 
-    int ret = pthread_create(&loggerContext.workerThread, NULL,logger_worker, NULL);
+    if(circular_fifo_init(
+            &loggerContext.fifo,
+            loggerContext.queue,
+            LOGGER_MAX_QUEUE_SIZE,
+            sizeof(LoggerMessage_t)) != CIRCULAR_FIFO_SUCCESS) {
+        pthread_mutex_destroy(&loggerContext.queueLock);
+        pthread_cond_destroy(&loggerContext.queueCond);
+        return -1;
+    }
 
+    int ret = pthread_create(&loggerContext.workerThread, NULL, logger_worker, NULL);
     if(ret != 0) {
         pthread_mutex_destroy(&loggerContext.queueLock);
         pthread_cond_destroy(&loggerContext.queueCond);
         return -1;
     }
-        
-    loggerContext.logLevel = LOG_LEVEL_ERROR;
-    circular_fifo_init(
-        &loggerContext.fifo,
-        loggerContext.queue,
-        LOGGER_MAX_QUEUE_SIZE,
-        sizeof(LoggerMessage_t));
+
     return 0;
 }
 
@@ -183,9 +188,9 @@ void logger_deinit(void) {
 
     pthread_mutex_unlock(&loggerContext.queueLock);
 
-    pthread_join(
-        loggerContext.workerThread,
-        NULL);
+    pthread_join(loggerContext.workerThread, NULL);
+    pthread_mutex_destroy(&loggerContext.queueLock);
+    pthread_cond_destroy(&loggerContext.queueCond);
 }
 
 void logger_log(LogLevel_e level,const char* file,const char* function,int line,const char* fmt,...) {

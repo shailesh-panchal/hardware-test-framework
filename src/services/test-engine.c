@@ -6,6 +6,8 @@
 #include <stdint.h>
 #include <stddef.h>
 #include <stdlib.h>
+#include <pthread.h>
+#include "errno.h"
 
 
 #include "test-engine.h"
@@ -246,12 +248,12 @@ static void* test_engine_worker( void *arg) {
     test_engine = (test_engine_t *)arg;
     char function[FUNCTION_NAME_LENGTH] = {0};
 
-    while(test_engine->running)
+    for(;;)
     {
         instance = test_engine_queue_pop(test_engine);
 
         if(instance == NULL){
-            continue;
+            return NULL;
         }
 
         memset(&function,0, sizeof(function));
@@ -370,15 +372,18 @@ test_engine_t* test_engine_init(test_manager_t *test_manager,function_manager_t 
         free(test_engine);
         return NULL;
     }
+    test_engine->running = true;
+
     uint32_t index =0;
     for(index = 0; index < test_engine->worker_count; index++) {
         if(pthread_create( &test_engine->workers[index], NULL, test_engine_worker,test_engine) != 0) {
 
             pthread_cond_broadcast( &test_engine->queue_condition);
+            #if 0
             for(uint32_t i = 0; i < index; i++) {
                 pthread_join(test_engine->workers[i], NULL);
             }
-
+            #endif
             test_scheduler_deinit(test_engine->scheduler);
 
             if(test_engine->resource_manager) {
@@ -402,10 +407,13 @@ int32_t test_engine_deinit(test_engine_t *test_engine) {
         return -1;
     }
 
+    pthread_mutex_lock(&test_engine->queue_lock);
     test_engine->running = false;
+    pthread_cond_broadcast(&test_engine->queue_condition);
+    pthread_mutex_unlock(&test_engine->queue_lock);
 
     for(uint32_t index = 0; index < test_engine->worker_count; index++) {
-            pthread_join(test_engine->workers[index], NULL);
+        pthread_join(test_engine->workers[index], NULL);
     }
 
     pthread_mutex_destroy(&test_engine->queue_lock);
