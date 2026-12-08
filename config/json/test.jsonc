@@ -84,6 +84,11 @@
       "name": "remote_debug_test",
       "description": "Verify remote debug functionality",
       "function": "remote_debug"
+    },
+    {
+      "name": "rtc_time_test",
+      "description": "Set RTC time and verify progression every 5 seconds",
+      "function": "rtc_time"
     }
   ]
 }

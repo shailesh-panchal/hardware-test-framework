@@ -203,6 +203,25 @@ static int32_t get_v4l2(cJSON *config, uint32_t binding_count, platform_config_t
     return 0;
 }
 
+static int32_t get_rtc(cJSON *config, uint32_t binding_count, platform_config_t *cfg) {
+    uint8_t count = 0;
+
+    if (config == NULL || cfg == NULL || binding_count >= MAX_BINDINGS) {
+        return -1;
+    }
+
+    safe_string_copy(cfg->bindings[binding_count].configuration.parameters[count].key,
+                     "device", CONFIG_KEY_LENGTH - 1);
+    cfg->bindings[binding_count].configuration.parameters[count].type = CONFIG_VALUE_STRING;
+    get_string(config, "device",
+               cfg->bindings[binding_count].configuration.parameters[count].value.string_value,
+               sizeof(cfg->bindings[binding_count].configuration.parameters[count].value.string_value));
+    count++;
+
+    cfg->bindings[binding_count].configuration.parameter_count = count;
+    return 0;
+}
+
 void platform_print(platform_config_t* cfg) {
 
     if(cfg == NULL) {
@@ -328,8 +347,8 @@ int32_t platform_parser_load(const char* filename,platform_config_t* cfg){
                 else if (safe_string_compare(cfg->bindings[cfg->binding_count].interface, "i2c")) {
                     get_i2c(config, cfg->binding_count, cfg);
                 }
-                else if (safe_string_compare(cfg->bindings[cfg->binding_count].interface, "v4l2")) {
-                    get_v4l2(config, cfg->binding_count, cfg);
+                else if (safe_string_compare(cfg->bindings[cfg->binding_count].interface, "rtc")) {
+                    get_rtc(config, cfg->binding_count, cfg);
                 }
                 else {
                     LOG_DEBUG("failed to match interface %s\n", cfg->bindings[cfg->binding_count].interface);

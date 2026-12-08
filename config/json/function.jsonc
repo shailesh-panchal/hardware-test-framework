@@ -54,6 +54,11 @@
             "name": "video_streaming",
             "description": "Capture video and stream over network",
             "device-name": ["main_camera", "network_interface"]
+        },
+        {
+            "name": "rtc_time",
+            "description": "Set and validate system RTC time",
+            "device-name": ["system_rtc"]
         }
     ]
 }

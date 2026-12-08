@@ -96,14 +96,35 @@ static void runtime_manager_load_all_plugins(runtime_manager_t *runtime) {
                          sizeof(plugin->name));
 
         char plugin_directory[PLATFORM_PLUGIN_DIRECTORY_LENGTH];
-        safe_sprintf(plugin_directory,
-                     sizeof(plugin_directory),
-                     "./src/plugins/%s",
-                     binding.plugin);
+        int32_t loaded = -1;
 
-        int32_t loaded = plugin_manager_load(runtime->plugin_manager,
-                                              plugin,
-                                              plugin_directory);
+        if (platform.plugin_directory[0] != '\0') {
+            safe_sprintf(plugin_directory, sizeof(plugin_directory),
+                         "%s", platform.plugin_directory);
+            loaded = plugin_manager_load(runtime->plugin_manager,
+                                         plugin, plugin_directory);
+        }
+
+        if (loaded != 0) {
+            safe_sprintf(plugin_directory, sizeof(plugin_directory),
+                         "./build/src/plugins/%s", binding.plugin);
+            loaded = plugin_manager_load(runtime->plugin_manager,
+                                         plugin, plugin_directory);
+        }
+
+        if (loaded != 0) {
+            safe_sprintf(plugin_directory, sizeof(plugin_directory),
+                         "./src/plugins/%s", binding.plugin);
+            loaded = plugin_manager_load(runtime->plugin_manager,
+                                         plugin, plugin_directory);
+        }
+
+        if (loaded != 0) {
+            safe_sprintf(plugin_directory, sizeof(plugin_directory),
+                         "../build/src/plugins/%s", binding.plugin);
+            loaded = plugin_manager_load(runtime->plugin_manager,
+                                         plugin, plugin_directory);
+        }
 
         if(loaded == 0 && plugin_manager_register(runtime->plugin_manager,
                                                   plugin) == 0) {

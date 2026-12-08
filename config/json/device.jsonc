@@ -55,6 +55,12 @@
             "name": "debug_console",
             "type": "console",
             "description": "Debug and maintenance console"
+        },
+        {
+            "id": "rtc0",
+            "name": "system_rtc",
+            "type": "rtc",
+            "description": "Linux system real-time clock"
         }
     ]
 }

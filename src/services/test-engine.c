@@ -212,7 +212,6 @@ static test_instance_t *test_engine_queue_pop(test_engine_t *test_engine)
 
     pthread_mutex_lock(&test_engine->queue_lock);
 
-    printf("Worker thread waiting for test instance...\n");
     while (circular_fifo_is_empty(&test_engine->execution_queue) &&
            test_engine->running)
     {
@@ -404,7 +403,6 @@ test_engine_t* test_engine_init(test_manager_t *test_manager,function_manager_t 
         }
     } 
     test_engine->running = true;
-    printf("Test engine initialized successfully.\n");
     sleep(5);
     return test_engine;
 }

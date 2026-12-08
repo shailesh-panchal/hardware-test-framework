@@ -6,6 +6,7 @@ extern "C" {
 #endif
 
 #include "gpio-hal.h"
+#include "rtc-hal.h"
 #include "runtime.h"
 
 /**
@@ -50,6 +51,13 @@ gpio_handle_t *validation_runtime_open_gpio(
  */
 int32_t validation_runtime_close_gpio(
         gpio_handle_t *handle);
+
+rtc_handle_t *validation_runtime_open_rtc(
+        const char *device_name,
+        rtc_configuration_t *configuration);
+
+int32_t validation_runtime_close_rtc(
+        rtc_handle_t *handle);
 
 #ifdef __cplusplus
 }

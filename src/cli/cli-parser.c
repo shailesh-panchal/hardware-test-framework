@@ -57,7 +57,7 @@ int cli_parse(int argc, char *argv[], cli_options_t *options) {
 
 void cli_print_usage(const char *program_name) {
     fprintf(stderr, "Usage:\n");
-    fprintf(stderr, "  %s [config_path] --list|-l [--runnable-test|-R | --unimplemented-test|-n | --unsupported-list|-u]\n", program_name);
+    fprintf(stderr, "  %s [config_path] --list|-l [--runnable-test|-r | --unimplemented-test|-n | --unsupported-list|-u]\n", program_name);
     fprintf(stderr, "  %s <config_path> --run|-r <test_name>\n", program_name);
     fprintf(stderr, "  %s <config_path> --run-all|-a\n", program_name);
 }

@@ -1,8 +1,10 @@
-
 #include "plugin-manager.h"
 #include "dm.h"
 #include "validation-runtime.h"
 #include "safe_string.h"
+#include "logger.h"
+#include <errno.h>
+#include <string.h>
 
 /*---------------------------------------------------------------------------
  * Public Functions
@@ -159,4 +161,77 @@ int32_t validation_runtime_close_gpio(
         gpio_handle_t *handle)
 {
     return gpio_hal_close(handle);
+}
+
+rtc_handle_t *validation_runtime_open_rtc(const char *device_name,
+                                          rtc_configuration_t *configuration) {
+    Device_t device = {0};
+    plugin_t *plugin = NULL;
+    rtc_handle_t *rtc = NULL;
+    device_manager_t *dm = NULL;
+
+    if ((validation_runtime_context.runtime == NULL) || (device_name == NULL) ||
+        (configuration == NULL)) {
+        return NULL;
+    }
+
+    dm = runtime_manager_get_device_manager(validation_runtime_context.runtime);
+    if (dm == NULL) {
+        return NULL;
+    }
+    if (device_manager_get_device_by_name(dm, device_name, &device) != 0) {
+        LOG_ERROR("RTC device '%s' is not available in the device manager.", device_name);
+        return NULL;
+    }
+
+    plugin_manager_t *plugin_manager =
+        runtime_manager_get_plugin_manager(validation_runtime_context.runtime);
+    if (plugin_manager == NULL) {
+        return NULL;
+    }
+
+    plugin = plugin_manager_get(plugin_manager, device.binding.plugin);
+    if (plugin == NULL) {
+        LOG_ERROR("RTC plugin '%s' is not loaded.", device.binding.plugin);
+        return NULL;
+    }
+
+    for (uint32_t index = 0;
+         index < device.binding.configuration.parameter_count; index++) {
+        const config_parameter_t *parameter =
+            &device.binding.configuration.parameters[index];
+
+        if (strcmp(parameter->key, "device") == 0) {
+            safe_string_copy(configuration->device, parameter->value.string_value,
+                             sizeof(configuration->device));
+        } else if (strcmp(parameter->key, "bus") == 0) {
+            (void)parameter;
+        } else if (strcmp(parameter->key, "address") == 0) {
+            (void)parameter;
+        }
+    }
+
+    if (configuration->device[0] == '\0') {
+        LOG_ERROR("RTC device '%s' has no 'device' configuration.", device_name);
+        return NULL;
+    }
+
+    rtc = rtc_hal_open(plugin);
+    if (rtc == NULL) {
+        LOG_ERROR("Failed to open RTC HAL for '%s'.", device_name);
+        return NULL;
+    }
+
+    if (rtc_hal_configure(rtc, configuration) != 0) {
+        LOG_ERROR("Failed to open/configure RTC device '%s': %s.",
+                  configuration->device, strerror(errno));
+        rtc_hal_close(rtc);
+        return NULL;
+    }
+
+    return rtc;
+}
+
+int32_t validation_runtime_close_rtc(rtc_handle_t *handle) {
+    return rtc_hal_close(handle);
 }

@@ -82,13 +82,25 @@
             "device": "main_camera",
             "plugin": "camera_v4l2",
             "interface": "v4l2",
-            "enable" : true,
+            "enable" : false,
             "compatible": "ov5640",
 
             "configuration": {
                 "device": "/dev/video0",
                 "pixel_format": "YUYV",
                 "resolution": "1920x1080"
+            }
+        },
+
+        {
+            "device": "system_rtc",
+            "plugin": "rtc_linux",
+            "interface": "rtc",
+            "enable": true,
+            "compatible": "linux-rtc",
+
+            "configuration": {
+                "device": "/dev/rtc0"
             }
         }
     ]
