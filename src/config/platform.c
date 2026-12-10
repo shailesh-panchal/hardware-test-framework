@@ -222,6 +222,50 @@ static int32_t get_rtc(cJSON *config, uint32_t binding_count, platform_config_t 
     return 0;
 }
 
+static int32_t get_iio(cJSON *config, uint32_t binding_count, platform_config_t *cfg) {
+    uint32_t count = 0;
+
+    if ((config == NULL) || (cfg == NULL) || (binding_count >= MAX_BINDINGS)) {
+        return -1;
+    }
+
+    cJSON *item = NULL;
+    cJSON_ArrayForEach(item, config) {
+        if (count >= MAX_CONFIG_PARAMETERS) {
+            break;
+        }
+
+        config_parameter_t *parameter =
+            &cfg->bindings[binding_count].configuration.parameters[count];
+
+        safe_string_copy(parameter->key, item->string, sizeof(parameter->key));
+
+        if (cJSON_IsString(item)) {
+            parameter->type = CONFIG_VALUE_STRING;
+            safe_string_copy(parameter->value.string_value, item->valuestring,
+                             sizeof(parameter->value.string_value));
+        } else if (cJSON_IsNumber(item)) {
+            if (item->valuedouble == (double)item->valueint) {
+                parameter->type = CONFIG_VALUE_INT;
+                parameter->value.int_value = (uint32_t)item->valueint;
+            } else {
+                parameter->type = CONFIG_VALUE_DOUBLE;
+                parameter->value.double_value = item->valuedouble;
+            }
+        } else if (cJSON_IsBool(item)) {
+            parameter->type = CONFIG_VALUE_BOOL;
+            parameter->value.bool_value = cJSON_IsTrue(item);
+        } else {
+            continue;
+        }
+
+        count++;
+    }
+
+    cfg->bindings[binding_count].configuration.parameter_count = count;
+    return 0;
+}
+
 void platform_print(platform_config_t* cfg) {
 
     if(cfg == NULL) {
@@ -349,6 +393,10 @@ int32_t platform_parser_load(const char* filename,platform_config_t* cfg){
                 }
                 else if (safe_string_compare(cfg->bindings[cfg->binding_count].interface, "rtc")) {
                     get_rtc(config, cfg->binding_count, cfg);
+                }
+                else if (safe_string_compare(cfg->bindings[cfg->binding_count].interface, "iio")) {
+                    LOG_INFO("Parsing IIO binding %s", cfg->bindings[cfg->binding_count].device);
+                    get_iio(config, cfg->binding_count, cfg);
                 }
                 else {
                     LOG_DEBUG("failed to match interface %s\n", cfg->bindings[cfg->binding_count].interface);

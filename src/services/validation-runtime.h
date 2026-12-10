@@ -7,6 +7,7 @@ extern "C" {
 
 #include "gpio-hal.h"
 #include "rtc-hal.h"
+#include "gyroscope-hal.h"
 #include "runtime.h"
 
 /**
@@ -58,6 +59,13 @@ rtc_handle_t *validation_runtime_open_rtc(
 
 int32_t validation_runtime_close_rtc(
         rtc_handle_t *handle);
+
+gyroscope_handle_t *validation_runtime_open_gyroscope(
+        const char *device_name,
+        gyroscope_configuration_t *configuration);
+
+int32_t validation_runtime_close_gyroscope(
+        gyroscope_handle_t *handle);
 
 #ifdef __cplusplus
 }

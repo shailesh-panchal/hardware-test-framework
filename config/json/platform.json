@@ -102,6 +102,21 @@
             "configuration": {
                 "device": "/dev/rtc0"
             }
+        },
+
+        {
+            "device": "primary_gyroscope",
+            "plugin": "gyroscope_iio",
+            "interface": "iio",
+            "enable": true,
+            "compatible": "mpu6050",
+
+            "configuration": {
+                "device": "/dev/iio:device0",
+                "scale": "250dps",
+                "offset": [0, 0, 0],
+                "frequency": 1000
+            }
         }
     ]
 }

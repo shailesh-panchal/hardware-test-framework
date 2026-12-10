@@ -235,3 +235,117 @@ rtc_handle_t *validation_runtime_open_rtc(const char *device_name,
 int32_t validation_runtime_close_rtc(rtc_handle_t *handle) {
     return rtc_hal_close(handle);
 }
+
+gyroscope_handle_t *validation_runtime_open_gyroscope(
+        const char *device_name,
+        gyroscope_configuration_t *configuration) {
+    Device_t device = {0};
+    plugin_t *plugin = NULL;
+    gyroscope_handle_t *gyroscope = NULL;
+    device_manager_t *dm = NULL;
+
+    if ((validation_runtime_context.runtime == NULL) ||
+        (device_name == NULL) || (configuration == NULL)) {
+        return NULL;
+    }
+
+    dm = runtime_manager_get_device_manager(validation_runtime_context.runtime);
+    if ((dm == NULL) ||
+        (device_manager_get_device_by_name(dm, device_name, &device) != 0)) {
+        LOG_ERROR("Gyroscope device '%s' is not available.", device_name);
+        return NULL;
+    }
+
+    plugin_manager_t *plugin_manager =
+        runtime_manager_get_plugin_manager(validation_runtime_context.runtime);
+    if (plugin_manager == NULL) {
+        return NULL;
+    }
+
+    plugin = plugin_manager_get(plugin_manager, device.binding.plugin);
+    if (plugin == NULL) {
+        LOG_ERROR("Gyroscope plugin '%s' is not loaded.", device.binding.plugin);
+        return NULL;
+    }
+
+    configuration->axis_sign_x = 1;
+    configuration->axis_sign_y = 1;
+    configuration->axis_sign_z = 1;
+    safe_string_copy(configuration->compatible, device.binding.compatible,
+                     sizeof(configuration->compatible));
+
+    for (uint32_t index = 0;
+         index < device.binding.configuration.parameter_count;
+         index++) {
+        const config_parameter_t *parameter =
+            &device.binding.configuration.parameters[index];
+
+        LOG_INFO("Gyroscope IIO parameter: %s", parameter->key);
+
+        if (strcmp(parameter->key, "iio_device") == 0) {
+            safe_string_copy(configuration->iio_device_path,
+                             parameter->value.string_value,
+                             sizeof(configuration->iio_device_path));
+        } else if (strcmp(parameter->key, "iio_device_path") == 0) {
+            safe_string_copy(configuration->iio_device_path,
+                             parameter->value.string_value,
+                             sizeof(configuration->iio_device_path));
+        } else if (strcmp(parameter->key, "scale_unit") == 0) {
+            safe_string_copy(configuration->scale_unit,
+                             parameter->value.string_value,
+                             sizeof(configuration->scale_unit));
+        } else if (strcmp(parameter->key, "sampling_frequency") == 0) {
+            configuration->sampling_frequency = parameter->value.double_value;
+        } else if (strcmp(parameter->key, "axis_sign_x") == 0) {
+            configuration->axis_sign_x = (int32_t)parameter->value.int_value;
+        } else if (strcmp(parameter->key, "axis_sign_y") == 0) {
+            configuration->axis_sign_y = (int32_t)parameter->value.int_value;
+        } else if (strcmp(parameter->key, "axis_sign_z") == 0) {
+            configuration->axis_sign_z = (int32_t)parameter->value.int_value;
+        } else if (strcmp(parameter->key, "stationary_samples") == 0) {
+            configuration->stationary_samples = parameter->value.int_value;
+        } else if (strcmp(parameter->key, "sample_interval_ms") == 0) {
+            configuration->sample_interval_ms = parameter->value.int_value;
+        } else if (strcmp(parameter->key, "max_noise_dps") == 0) {
+            configuration->max_noise_dps = parameter->value.double_value;
+        } else if (strcmp(parameter->key, "max_absolute_dps") == 0) {
+            configuration->max_absolute_dps = parameter->value.double_value;
+        }
+    }
+
+    LOG_INFO("Gyroscope IIO parameter count: %u", 
+             device.binding.configuration.parameter_count);
+
+    if (configuration->iio_device_path[0] == '\0') {
+        LOG_ERROR("Gyroscope device '%s' has no IIO sysfs path configuration.", device_name);
+        return NULL;
+    }
+
+    if (configuration->axis_sign_x == 0) {
+        configuration->axis_sign_x = 1;
+    }
+    if (configuration->axis_sign_y == 0) {
+        configuration->axis_sign_y = 1;
+    }
+    if (configuration->axis_sign_z == 0) {
+        configuration->axis_sign_z = 1;
+    }
+
+    gyroscope = gyroscope_hal_open(plugin);
+    if (gyroscope == NULL) {
+        LOG_ERROR("Failed to open gyroscope HAL for '%s'.", device_name);
+        return NULL;
+    }
+
+    if (gyroscope_hal_configure(gyroscope, configuration) != 0) {
+        LOG_ERROR("Failed to configure gyroscope '%s'.", device_name);
+        gyroscope_hal_close(gyroscope);
+        return NULL;
+    }
+
+    return gyroscope;
+}
+
+int32_t validation_runtime_close_gyroscope(gyroscope_handle_t *handle) {
+    return gyroscope_hal_close(handle);
+}

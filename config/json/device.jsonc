@@ -61,6 +61,12 @@
             "name": "system_rtc",
             "type": "rtc",
             "description": "Linux system real-time clock"
+        },
+        {
+            "id": "gyro0",
+            "name": "primary_gyroscope",
+            "type": "gyroscope",
+            "description": "Primary three-axis gyroscope"
         }
     ]
 }

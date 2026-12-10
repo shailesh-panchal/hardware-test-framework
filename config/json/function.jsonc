@@ -59,6 +59,11 @@
             "name": "rtc_time",
             "description": "Set and validate system RTC time",
             "device-name": ["system_rtc"]
+        },
+        {
+            "name": "angular_rate_measurement",
+            "description": "Measure three-axis angular rate",
+            "device-name": ["primary_gyroscope"]
         }
     ]
 }

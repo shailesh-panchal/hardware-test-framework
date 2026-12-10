@@ -66,6 +66,7 @@ include_directories(
     ${PROJECT_SOURCE_DIR}/src/validation/rtc_time_test
     ${PROJECT_SOURCE_DIR}/src/hal/gpio
     ${PROJECT_SOURCE_DIR}/src/hal/rtc
+    ${PROJECT_SOURCE_DIR}/src/hal/gyroscope
     ${PROJECT_SOURCE_DIR}/third-party/cjson-1.7.19
 )
 
@@ -99,6 +100,7 @@ list(APPEND APP_SOURCES
 add_subdirectory(${PROJECT_SOURCE_DIR}/src/plugins/gpio_linux)
 add_subdirectory(${PROJECT_SOURCE_DIR}/src/plugins/i2c_linux)
 add_subdirectory(${PROJECT_SOURCE_DIR}/src/plugins/rtc_linux)
+add_subdirectory(${PROJECT_SOURCE_DIR}/src/plugins/gyroscope_iio)
 
 # ---------------------------------------------------------------------------
 # Executable

@@ -89,6 +89,11 @@
       "name": "rtc_time_test",
       "description": "Set RTC time and verify progression every 5 seconds",
       "function": "rtc_time"
+    },
+    {
+      "name": "gyroscope_test",
+      "description": "Verify stationary gyroscope communication and X/Y/Z stability",
+      "function": "angular_rate_measurement"
     }
   ]
 }
