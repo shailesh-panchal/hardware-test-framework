@@ -490,3 +490,252 @@ pwm_handle_t *validation_runtime_open_pwm(const char *device_name,
 int32_t validation_runtime_close_pwm(pwm_handle_t *handle) {
     return pwm_hal_close(handle);
 }
+
+static int32_t validation_runtime_resolve_device_plugin(const char *device_name,
+                                                        Device_t *device,
+                                                        plugin_t **plugin) {
+    device_manager_t *dm;
+    plugin_manager_t *plugin_manager;
+
+    if ((validation_runtime_context.runtime == NULL) || (device_name == NULL) ||
+        (device == NULL) || (plugin == NULL)) {
+        return -1;
+    }
+
+    dm = runtime_manager_get_device_manager(validation_runtime_context.runtime);
+    if ((dm == NULL) ||
+        (device_manager_get_device_by_name(dm, device_name, device) != 0)) {
+        LOG_ERROR("Device '%s' is not available in the device manager.",
+                  device_name);
+        return -1;
+    }
+
+    plugin_manager =
+        runtime_manager_get_plugin_manager(validation_runtime_context.runtime);
+    if (plugin_manager == NULL) {
+        return -1;
+    }
+
+    *plugin = plugin_manager_get(plugin_manager, device->binding.plugin);
+    if (*plugin == NULL) {
+        LOG_ERROR("Plugin '%s' for device '%s' is not loaded.",
+                  device->binding.plugin, device_name);
+        return -1;
+    }
+
+    return 0;
+}
+
+static void validation_runtime_extract_i2c_config(
+        const Device_t *device,
+        i2c_configuration_t *configuration) {
+    for (uint32_t index = 0;
+         index < device->binding.configuration.parameter_count;
+         index++) {
+        const config_parameter_t *parameter =
+            &device->binding.configuration.parameters[index];
+
+        if (safe_string_compare(parameter->key, "bus")) {
+            safe_string_copy(configuration->bus,
+                             parameter->value.string_value,
+                             sizeof(configuration->bus));
+        } else if (safe_string_compare(parameter->key, "address")) {
+            configuration->address = (uint16_t)parameter->value.int_value;
+        } else if (safe_string_compare(parameter->key, "frequency_hz")) {
+            configuration->frequency_hz = parameter->value.int_value;
+        }
+    }
+}
+
+static i2c_handle_t *validation_runtime_configure_i2c_handle(
+        const char *device_name,
+        plugin_t *plugin,
+        const i2c_configuration_t *configuration) {
+    i2c_handle_t *i2c;
+
+    if (configuration->bus[0] == '\0') {
+        LOG_ERROR("I2C device '%s' has no 'bus' configured.", device_name);
+        return NULL;
+    }
+
+    i2c = i2c_hal_open(plugin);
+    if (i2c == NULL) {
+        LOG_ERROR("Failed to open I2C HAL for '%s'.", device_name);
+        return NULL;
+    }
+
+    if (i2c_hal_configure(i2c, configuration) != 0) {
+        LOG_ERROR("Failed to configure I2C device '%s' (%s @ 0x%02X): %s.",
+                  device_name, configuration->bus,
+                  (unsigned int)configuration->address, strerror(errno));
+        i2c_hal_close(i2c);
+        return NULL;
+    }
+
+    return i2c;
+}
+
+i2c_handle_t *validation_runtime_open_i2c(const char *device_name,
+                                          i2c_configuration_t *configuration) {
+    Device_t device = {0};
+    plugin_t *plugin = NULL;
+
+    if ((device_name == NULL) || (configuration == NULL)) {
+        return NULL;
+    }
+
+    if (validation_runtime_resolve_device_plugin(device_name, &device,
+                                                 &plugin) != 0) {
+        return NULL;
+    }
+
+    validation_runtime_extract_i2c_config(&device, configuration);
+    return validation_runtime_configure_i2c_handle(device_name, plugin,
+                                                   configuration);
+}
+
+int32_t validation_runtime_close_i2c(i2c_handle_t *handle) {
+    return i2c_hal_close(handle);
+}
+
+static double validation_runtime_param_double(const config_parameter_t *parameter) {
+    if (parameter->type == CONFIG_VALUE_DOUBLE) {
+        return parameter->value.double_value;
+    }
+    if (parameter->type == CONFIG_VALUE_INT) {
+        return (double)(int32_t)parameter->value.int_value;
+    }
+    return 0.0;
+}
+
+static temperature_backend_t validation_runtime_parse_temp_backend(
+        const char *backend_str) {
+    if ((backend_str == NULL) || (backend_str[0] == '\0') ||
+        safe_string_compare(backend_str, "auto")) {
+        return TEMPERATURE_BACKEND_AUTO;
+    }
+    if (safe_string_compare(backend_str, "hwmon")) {
+        return TEMPERATURE_BACKEND_HWMON;
+    }
+    if (safe_string_compare(backend_str, "thermal") ||
+        safe_string_compare(backend_str, "thermal_zone")) {
+        return TEMPERATURE_BACKEND_THERMAL;
+    }
+    return TEMPERATURE_BACKEND_AUTO;
+}
+
+temperature_handle_t *validation_runtime_open_temperature(
+        const char *device_name,
+        temperature_configuration_t *configuration) {
+    Device_t device = {0};
+    plugin_t *plugin = NULL;
+    temperature_handle_t *temp = NULL;
+    char pending_device[TEMPERATURE_PATH_LENGTH] = {0};
+
+    if ((device_name == NULL) || (configuration == NULL)) {
+        return NULL;
+    }
+
+    if (validation_runtime_resolve_device_plugin(device_name, &device,
+                                                 &plugin) != 0) {
+        return NULL;
+    }
+
+    for (uint32_t index = 0;
+         index < device.binding.configuration.parameter_count;
+         index++) {
+        const config_parameter_t *parameter =
+            &device.binding.configuration.parameters[index];
+
+        if (safe_string_compare(parameter->key, "backend")) {
+            configuration->backend =
+                validation_runtime_parse_temp_backend(parameter->value.string_value);
+        } else if (safe_string_compare(parameter->key, "hwmon_path") ||
+                   safe_string_compare(parameter->key, "hwmon")) {
+            safe_string_copy(configuration->hwmon_path,
+                             parameter->value.string_value,
+                             sizeof(configuration->hwmon_path));
+        } else if (safe_string_compare(parameter->key, "hwmon_root")) {
+            safe_string_copy(configuration->hwmon_root,
+                             parameter->value.string_value,
+                             sizeof(configuration->hwmon_root));
+        } else if (safe_string_compare(parameter->key, "sensor_name") ||
+                   safe_string_compare(parameter->key, "name")) {
+            safe_string_copy(configuration->sensor_name,
+                             parameter->value.string_value,
+                             sizeof(configuration->sensor_name));
+        } else if (safe_string_compare(parameter->key, "channel")) {
+            configuration->channel = parameter->value.int_value;
+        } else if (safe_string_compare(parameter->key, "thermal_zone") ||
+                   safe_string_compare(parameter->key, "zone")) {
+            safe_string_copy(configuration->thermal_zone,
+                             parameter->value.string_value,
+                             sizeof(configuration->thermal_zone));
+        } else if (safe_string_compare(parameter->key, "thermal_root")) {
+            safe_string_copy(configuration->thermal_root,
+                             parameter->value.string_value,
+                             sizeof(configuration->thermal_root));
+        } else if (safe_string_compare(parameter->key, "thermal_type") ||
+                   safe_string_compare(parameter->key, "type")) {
+            safe_string_copy(configuration->thermal_type,
+                             parameter->value.string_value,
+                             sizeof(configuration->thermal_type));
+        } else if (safe_string_compare(parameter->key, "device")) {
+            safe_string_copy(pending_device,
+                             parameter->value.string_value,
+                             sizeof(pending_device));
+        } else if (safe_string_compare(parameter->key, "samples")) {
+            configuration->samples = parameter->value.int_value;
+        } else if (safe_string_compare(parameter->key, "sample_interval_ms")) {
+            configuration->sample_interval_ms = parameter->value.int_value;
+        } else if (safe_string_compare(parameter->key, "min_temp_c")) {
+            configuration->min_temp_c = validation_runtime_param_double(parameter);
+        } else if (safe_string_compare(parameter->key, "max_temp_c")) {
+            configuration->max_temp_c = validation_runtime_param_double(parameter);
+        } else if (safe_string_compare(parameter->key, "max_spread_c")) {
+            configuration->max_spread_c = validation_runtime_param_double(parameter);
+        }
+    }
+
+    if (pending_device[0] != '\0') {
+        if ((configuration->backend == TEMPERATURE_BACKEND_THERMAL) ||
+            (strstr(pending_device, "thermal") != NULL)) {
+            if (configuration->thermal_zone[0] == '\0') {
+                safe_string_copy(configuration->thermal_zone, pending_device,
+                                 sizeof(configuration->thermal_zone));
+            }
+        } else if (configuration->hwmon_path[0] == '\0') {
+            safe_string_copy(configuration->hwmon_path, pending_device,
+                             sizeof(configuration->hwmon_path));
+        }
+    }
+
+    if ((configuration->backend != TEMPERATURE_BACKEND_THERMAL) &&
+        (configuration->hwmon_path[0] == '\0') &&
+        (configuration->sensor_name[0] == '\0') &&
+        (configuration->thermal_zone[0] == '\0') &&
+        (configuration->thermal_type[0] == '\0') &&
+        (device.binding.compatible[0] != '\0')) {
+        safe_string_copy(configuration->sensor_name, device.binding.compatible,
+                         sizeof(configuration->sensor_name));
+    }
+
+    temp = temperature_hal_open(plugin);
+    if (temp == NULL) {
+        LOG_ERROR("Failed to open temperature HAL for '%s'.", device_name);
+        return NULL;
+    }
+
+    if (temperature_hal_configure(temp, configuration) != 0) {
+        LOG_ERROR("Failed to configure temperature device '%s': %s.",
+                  device_name, strerror(errno));
+        temperature_hal_close(temp);
+        return NULL;
+    }
+
+    return temp;
+}
+
+int32_t validation_runtime_close_temperature(temperature_handle_t *handle) {
+    return temperature_hal_close(handle);
+}

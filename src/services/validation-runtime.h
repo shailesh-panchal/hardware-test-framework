@@ -9,6 +9,8 @@ extern "C" {
 #include "rtc-hal.h"
 #include "gyroscope-hal.h"
 #include "pwm-hal.h"
+#include "i2c-hal.h"
+#include "temperature-hal.h"
 #include "runtime.h"
 
 /**
@@ -74,6 +76,20 @@ pwm_handle_t *validation_runtime_open_pwm(
 
 int32_t validation_runtime_close_pwm(
         pwm_handle_t *handle);
+
+i2c_handle_t *validation_runtime_open_i2c(
+        const char *device_name,
+        i2c_configuration_t *configuration);
+
+int32_t validation_runtime_close_i2c(
+        i2c_handle_t *handle);
+
+temperature_handle_t *validation_runtime_open_temperature(
+        const char *device_name,
+        temperature_configuration_t *configuration);
+
+int32_t validation_runtime_close_temperature(
+        temperature_handle_t *handle);
 
 #ifdef __cplusplus
 }

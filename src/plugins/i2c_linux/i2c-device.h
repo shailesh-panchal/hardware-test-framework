@@ -7,15 +7,8 @@ extern "C" {
 
 #include <stdint.h>
 
+#include "i2c-hal.h"
 #include "plugin.h"
-
-#define I2C_COMMAND_SET_CONFIGURATION 0U
-
-typedef struct {
-    char bus[64];
-    uint16_t address;
-    uint32_t frequency_hz;
-} i2c_configuration_t;
 
 typedef struct {
     i2c_configuration_t configuration;

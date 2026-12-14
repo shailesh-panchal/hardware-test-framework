@@ -139,37 +139,6 @@ static int32_t get_gpio(cJSON *config, uint32_t binding_count, platform_config_t
     return 0;
 }
 
-static int32_t get_i2c(cJSON *config, uint32_t binding_count, platform_config_t *cfg) {
-    uint8_t count = 0;
-    if (config == NULL || cfg == NULL) {
-        return -1;
-    }
-
-    if (binding_count >= MAX_BINDINGS) {
-        return -1;
-    }
-
-    safe_string_copy(cfg->bindings[binding_count].configuration.parameters[count].key, "bus", (CONFIG_KEY_LENGTH - 1));
-    cfg->bindings[binding_count].configuration.parameters[count].type = CONFIG_VALUE_STRING;
-    get_string(config, "bus", cfg->bindings[binding_count].configuration.parameters[count].value.string_value,
-        sizeof(cfg->bindings[binding_count].configuration.parameters[count].value.string_value));
-    count++;
-
-    safe_string_copy(cfg->bindings[binding_count].configuration.parameters[count].key, "address", (CONFIG_KEY_LENGTH - 1));
-    cfg->bindings[binding_count].configuration.parameters[count].type = CONFIG_VALUE_INT;
-    get_int(config, "address", &cfg->bindings[binding_count].configuration.parameters[count].value.int_value);
-    count++;
-
-    safe_string_copy(cfg->bindings[binding_count].configuration.parameters[count].key, "frequency_hz", (CONFIG_KEY_LENGTH - 1));
-    cfg->bindings[binding_count].configuration.parameters[count].type = CONFIG_VALUE_INT;
-    get_int(config, "frequency_hz", &cfg->bindings[binding_count].configuration.parameters[count].value.int_value);
-    count++;
-
-    cfg->bindings[binding_count].configuration.parameter_count = count;
-
-    return 0;
-}
-
 static int32_t get_v4l2(cJSON *config, uint32_t binding_count, platform_config_t *cfg) {
     uint8_t count = 0;
     if (config == NULL || cfg == NULL) {
@@ -389,7 +358,7 @@ int32_t platform_parser_load(const char* filename,platform_config_t* cfg){
                     get_gpio(config, cfg->binding_count, cfg);
                 }
                 else if (safe_string_compare(cfg->bindings[cfg->binding_count].interface, "i2c")) {
-                    get_i2c(config, cfg->binding_count, cfg);
+                    get_generic_config(config, cfg->binding_count, cfg);
                 }
                 else if (safe_string_compare(cfg->bindings[cfg->binding_count].interface, "rtc")) {
                     get_rtc(config, cfg->binding_count, cfg);
@@ -400,6 +369,12 @@ int32_t platform_parser_load(const char* filename,platform_config_t* cfg){
                 }
                 else if (safe_string_compare(cfg->bindings[cfg->binding_count].interface, "pwm")) {
                     LOG_INFO("Parsing PWM binding %s", cfg->bindings[cfg->binding_count].device);
+                    get_generic_config(config, cfg->binding_count, cfg);
+                }
+                else if (safe_string_compare(cfg->bindings[cfg->binding_count].interface, "hwmon") ||
+                         safe_string_compare(cfg->bindings[cfg->binding_count].interface, "thermal") ||
+                         safe_string_compare(cfg->bindings[cfg->binding_count].interface, "temperature")) {
+                    LOG_INFO("Parsing temperature binding %s", cfg->bindings[cfg->binding_count].device);
                     get_generic_config(config, cfg->binding_count, cfg);
                 }
                 else {

@@ -52,15 +52,20 @@
 
         {
             "device": "ambient_temperature",
-            "plugin": "i2c_linux",
-            "interface": "i2c",
+            "plugin": "temperature_linux",
+            "interface": "hwmon",
             "enable" : true,
             "compatible": "tmp102",
 
             "configuration": {
-                "bus": "/dev/i2c-1",
-                "address": 72,
-                "frequency_hz": 100000
+                "backend": "hwmon",
+                "sensor_name": "tmp102",
+                "channel": 1,
+                "samples": 5,
+                "sample_interval_ms": 50,
+                "min_temp_c": -40.0,
+                "max_temp_c": 85.0,
+                "max_spread_c": 5.0
             }
         },
 

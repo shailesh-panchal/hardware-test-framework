@@ -65,10 +65,13 @@ include_directories(
     ${PROJECT_SOURCE_DIR}/src/validation/status_indication_test
     ${PROJECT_SOURCE_DIR}/src/validation/rtc_time_test
     ${PROJECT_SOURCE_DIR}/src/validation/pwm_led_test
+    ${PROJECT_SOURCE_DIR}/src/validation/temperature_monitoring_test
     ${PROJECT_SOURCE_DIR}/src/hal/gpio
     ${PROJECT_SOURCE_DIR}/src/hal/rtc
     ${PROJECT_SOURCE_DIR}/src/hal/gyroscope
     ${PROJECT_SOURCE_DIR}/src/hal/pwm
+    ${PROJECT_SOURCE_DIR}/src/hal/i2c
+    ${PROJECT_SOURCE_DIR}/src/hal/temperature
     ${PROJECT_SOURCE_DIR}/third-party/cjson-1.7.19
 )
 
@@ -104,6 +107,7 @@ add_subdirectory(${PROJECT_SOURCE_DIR}/src/plugins/i2c_linux)
 add_subdirectory(${PROJECT_SOURCE_DIR}/src/plugins/rtc_linux)
 add_subdirectory(${PROJECT_SOURCE_DIR}/src/plugins/gyroscope_iio)
 add_subdirectory(${PROJECT_SOURCE_DIR}/src/plugins/pwm_linux)
+add_subdirectory(${PROJECT_SOURCE_DIR}/src/plugins/temperature_linux)
 
 # ---------------------------------------------------------------------------
 # Executable

@@ -17,7 +17,9 @@ target_include_directories(i2c_linux
     PRIVATE
         ${PROJECT_SOURCE_DIR}/include
         ${PROJECT_SOURCE_DIR}/src
+        ${PROJECT_SOURCE_DIR}/src/config
         ${PROJECT_SOURCE_DIR}/src/hal
+        ${PROJECT_SOURCE_DIR}/src/hal/i2c
 )
 
 #----------------------------------------------------------------------------
