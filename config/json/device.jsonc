@@ -67,6 +67,12 @@
             "name": "primary_gyroscope",
             "type": "gyroscope",
             "description": "Primary three-axis gyroscope"
+        },
+        {
+            "id": "pwm_led0",
+            "name": "pwm_status_led",
+            "type": "led",
+            "description": "PWM-controlled status LED"
         }
     ]
 }

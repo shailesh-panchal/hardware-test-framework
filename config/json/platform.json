@@ -117,6 +117,23 @@
                 "offset": [0, 0, 0],
                 "frequency": 1000
             }
+        },
+
+        {
+            "device": "pwm_status_led",
+            "plugin": "pwm_linux",
+            "interface": "pwm",
+            "enable": true,
+            "compatible": "linux-pwm-led",
+
+            "configuration": {
+                "backend": "pwm_sysfs",
+                "chip": "/sys/class/pwm/pwmchip0",
+                "channel": 0,
+                "period_ns": 1000000,
+                "polarity": "normal",
+                "step_delay_ms": 200
+            }
         }
     ]
 }

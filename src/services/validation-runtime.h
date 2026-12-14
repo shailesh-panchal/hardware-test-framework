@@ -8,6 +8,7 @@ extern "C" {
 #include "gpio-hal.h"
 #include "rtc-hal.h"
 #include "gyroscope-hal.h"
+#include "pwm-hal.h"
 #include "runtime.h"
 
 /**
@@ -66,6 +67,13 @@ gyroscope_handle_t *validation_runtime_open_gyroscope(
 
 int32_t validation_runtime_close_gyroscope(
         gyroscope_handle_t *handle);
+
+pwm_handle_t *validation_runtime_open_pwm(
+        const char *device_name,
+        pwm_configuration_t *configuration);
+
+int32_t validation_runtime_close_pwm(
+        pwm_handle_t *handle);
 
 #ifdef __cplusplus
 }

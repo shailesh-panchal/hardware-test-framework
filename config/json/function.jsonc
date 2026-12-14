@@ -64,6 +64,11 @@
             "name": "angular_rate_measurement",
             "description": "Measure three-axis angular rate",
             "device-name": ["primary_gyroscope"]
+        },
+        {
+            "name": "pwm_led_dimming",
+            "description": "Control status LED brightness via PWM or LED class",
+            "device-name": ["pwm_status_led"]
         }
     ]
 }

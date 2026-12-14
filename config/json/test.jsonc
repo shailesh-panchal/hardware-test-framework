@@ -94,6 +94,11 @@
       "name": "gyroscope_test",
       "description": "Verify stationary gyroscope communication and X/Y/Z stability",
       "function": "angular_rate_measurement"
+    },
+    {
+      "name": "pwm_led_test",
+      "description": "Verify PWM LED brightness sweep and enable/disable control",
+      "function": "pwm_led_dimming"
     }
   ]
 }

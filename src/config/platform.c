@@ -222,7 +222,7 @@ static int32_t get_rtc(cJSON *config, uint32_t binding_count, platform_config_t 
     return 0;
 }
 
-static int32_t get_iio(cJSON *config, uint32_t binding_count, platform_config_t *cfg) {
+static int32_t get_generic_config(cJSON *config, uint32_t binding_count, platform_config_t *cfg) {
     uint32_t count = 0;
 
     if ((config == NULL) || (cfg == NULL) || (binding_count >= MAX_BINDINGS)) {
@@ -396,7 +396,11 @@ int32_t platform_parser_load(const char* filename,platform_config_t* cfg){
                 }
                 else if (safe_string_compare(cfg->bindings[cfg->binding_count].interface, "iio")) {
                     LOG_INFO("Parsing IIO binding %s", cfg->bindings[cfg->binding_count].device);
-                    get_iio(config, cfg->binding_count, cfg);
+                    get_generic_config(config, cfg->binding_count, cfg);
+                }
+                else if (safe_string_compare(cfg->bindings[cfg->binding_count].interface, "pwm")) {
+                    LOG_INFO("Parsing PWM binding %s", cfg->bindings[cfg->binding_count].device);
+                    get_generic_config(config, cfg->binding_count, cfg);
                 }
                 else {
                     LOG_DEBUG("failed to match interface %s\n", cfg->bindings[cfg->binding_count].interface);

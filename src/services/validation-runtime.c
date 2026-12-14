@@ -349,3 +349,144 @@ gyroscope_handle_t *validation_runtime_open_gyroscope(
 int32_t validation_runtime_close_gyroscope(gyroscope_handle_t *handle) {
     return gyroscope_hal_close(handle);
 }
+
+static pwm_backend_t validation_runtime_parse_pwm_backend(const char *backend_str) {
+    if ((backend_str == NULL) || (backend_str[0] == '\0') ||
+        safe_string_compare(backend_str, "auto")) {
+        return PWM_BACKEND_AUTO;
+    }
+    if (safe_string_compare(backend_str, "pwm_sysfs") ||
+        safe_string_compare(backend_str, "sysfs") ||
+        safe_string_compare(backend_str, "pwm")) {
+        return PWM_BACKEND_SYSFS;
+    }
+    if (safe_string_compare(backend_str, "led_class") ||
+        safe_string_compare(backend_str, "led") ||
+        safe_string_compare(backend_str, "leds")) {
+        return PWM_BACKEND_LED_CLASS;
+    }
+    return PWM_BACKEND_AUTO;
+}
+
+pwm_handle_t *validation_runtime_open_pwm(const char *device_name,
+                                          pwm_configuration_t *configuration) {
+    Device_t device = {0};
+    plugin_t *plugin = NULL;
+    pwm_handle_t *pwm = NULL;
+    device_manager_t *dm = NULL;
+    char pending_device[PWM_PATH_LENGTH] = {0};
+
+    if ((validation_runtime_context.runtime == NULL) ||
+        (device_name == NULL) || (configuration == NULL)) {
+        return NULL;
+    }
+
+    dm = runtime_manager_get_device_manager(validation_runtime_context.runtime);
+    if ((dm == NULL) ||
+        (device_manager_get_device_by_name(dm, device_name, &device) != 0)) {
+        LOG_ERROR("PWM device '%s' is not available in the device manager.",
+                  device_name);
+        return NULL;
+    }
+
+    plugin_manager_t *plugin_manager =
+        runtime_manager_get_plugin_manager(validation_runtime_context.runtime);
+    if (plugin_manager == NULL) {
+        return NULL;
+    }
+
+    plugin = plugin_manager_get(plugin_manager, device.binding.plugin);
+    if (plugin == NULL) {
+        LOG_ERROR("PWM plugin '%s' is not loaded.", device.binding.plugin);
+        return NULL;
+    }
+
+    for (uint32_t index = 0;
+         index < device.binding.configuration.parameter_count;
+         index++) {
+        const config_parameter_t *parameter =
+            &device.binding.configuration.parameters[index];
+
+        if (safe_string_compare(parameter->key, "backend")) {
+            configuration->backend =
+                validation_runtime_parse_pwm_backend(parameter->value.string_value);
+        } else if (safe_string_compare(parameter->key, "chip") ||
+                   safe_string_compare(parameter->key, "chip_path") ||
+                   safe_string_compare(parameter->key, "pwm_chip")) {
+            safe_string_copy(configuration->chip_path,
+                             parameter->value.string_value,
+                             sizeof(configuration->chip_path));
+        } else if (safe_string_compare(parameter->key, "led_path") ||
+                   safe_string_compare(parameter->key, "led")) {
+            safe_string_copy(configuration->led_path,
+                             parameter->value.string_value,
+                             sizeof(configuration->led_path));
+        } else if (safe_string_compare(parameter->key, "device")) {
+            safe_string_copy(pending_device,
+                             parameter->value.string_value,
+                             sizeof(pending_device));
+        } else if (safe_string_compare(parameter->key, "channel")) {
+            configuration->channel = parameter->value.int_value;
+        } else if (safe_string_compare(parameter->key, "period_ns")) {
+            configuration->period_ns = parameter->value.int_value;
+        } else if (safe_string_compare(parameter->key, "duty_cycle_ns")) {
+            configuration->duty_cycle_ns = parameter->value.int_value;
+        } else if (safe_string_compare(parameter->key, "duty_percent")) {
+            configuration->duty_percent = parameter->value.int_value;
+        } else if (safe_string_compare(parameter->key, "max_brightness")) {
+            configuration->max_brightness = parameter->value.int_value;
+        } else if (safe_string_compare(parameter->key, "step_delay_ms")) {
+            configuration->step_delay_ms = parameter->value.int_value;
+        } else if (safe_string_compare(parameter->key, "polarity")) {
+            if (parameter->type == CONFIG_VALUE_STRING) {
+                configuration->polarity =
+                    safe_string_compare(parameter->value.string_value, "inversed")
+                        ? PWM_POLARITY_INVERSED
+                        : PWM_POLARITY_NORMAL;
+            } else if (parameter->type == CONFIG_VALUE_INT) {
+                configuration->polarity = (parameter->value.int_value != 0U)
+                                              ? PWM_POLARITY_INVERSED
+                                              : PWM_POLARITY_NORMAL;
+            }
+        }
+    }
+
+    if (pending_device[0] != '\0') {
+        if ((configuration->backend == PWM_BACKEND_LED_CLASS) ||
+            (strstr(pending_device, "leds") != NULL)) {
+            if (configuration->led_path[0] == '\0') {
+                safe_string_copy(configuration->led_path, pending_device,
+                                 sizeof(configuration->led_path));
+            }
+        } else if (configuration->chip_path[0] == '\0') {
+            safe_string_copy(configuration->chip_path, pending_device,
+                             sizeof(configuration->chip_path));
+        }
+    }
+
+    if ((configuration->chip_path[0] == '\0') &&
+        (configuration->led_path[0] == '\0')) {
+        LOG_ERROR("PWM device '%s' has neither 'chip' nor 'led_path' configured.",
+                  device_name);
+        return NULL;
+    }
+
+    pwm = pwm_hal_open(plugin);
+    if (pwm == NULL) {
+        LOG_ERROR("Failed to open PWM HAL for '%s'.", device_name);
+        return NULL;
+    }
+
+    if (pwm_hal_configure(pwm, configuration) != 0) {
+        LOG_ERROR("Failed to configure PWM device '%s': %s.",
+                  device_name, strerror(errno));
+        pwm_hal_close(pwm);
+        return NULL;
+    }
+
+    return pwm;
+}
+
+int32_t validation_runtime_close_pwm(pwm_handle_t *handle) {
+    return pwm_hal_close(handle);
+}
